@@ -177,10 +177,18 @@ assert try_me(5) == 6, "Ответ должен быть i + 1"
         },
         (err) => {
           outputDiv.classList.add("status-error");
-          outputDiv.textContent = `❌ Что-то пошло не так,попробуйте переписать код. Ваша ошибка:\n\n${err.toString()}`;
+          let errorText = err.toString();
+
+          if (errorText.startsWith("AssertionError:")) {
+            // убираем " on line X" у скрытых тестов и делаем заголовок понятнее
+            errorText = errorText
+              .replace(/^AssertionError:/, "Не пройдена проверка:")
+              .replace(/ on line \d+$/, "");
+          }
+
+          outputDiv.textContent = `❌ Что-то пошло не так, попробуйте переписать код.\n\n${errorText}`;
         }
       );
-    });
-  </script>
+
 </body>
 </html>
