@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Конструктор заданий — tryLearn</title>
+
+  <!-- подключаем локальные файлы как в index.html -->
+  <script src="ace.js"></script>
+  <script src="mode-python.js"></script>
+  <script src="theme-dracula.js"></script>
+  <script src="ext-language_tools.js"></script>
+  <script src="lz-string.min.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      max-width: 820px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background-color: #DCD6F7;
+      color: #070a39;
+      line-height: 1.5;
+    }
+    .card {
+      background: #ffffff;
+      padding: 24px 28px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(60, 4, 68, 0.35);
+      margin-bottom: 22px;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.6em;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-top: 18px;
+      margin-bottom: 6px;
+    }
+    .hint {
+      font-size: 0.9em;
+      color: #4a4e7c;
+      margin-bottom: 8px;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1px solid #bfb8e6;
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+    textarea {
+      resize: vertical;
+    }
+    .code-editor {
+      width: 100%;
+      height: 200px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(60, 4, 68, 0.3);
+      line-height: 1.5;
+    }
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 13px 22px;
+      font-size: 16px;
+      font-weight: 600;
+      background-color: #2ee6c1;
+      color: #ffffff;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #18a98c;
+    }
+    button.secondary {
+      background-color: #2ee6c1;
+      color: #ffffff;
+    }
+    button.secondary:hover {
+      background-color: #18a98c;
+    }
+    .result-box {
+      display: none;
+      margin-top: 22px;
+      padding: 16px;
+      background-color: #f4f2fc;
+      border-left: 5px solid #2ee6c1;
+      border-radius: 8px;
+    }
+    .result-box input {
+      margin-top: 8px;
+      background: #ffffff;
+      font-family: monospace;
+      font-size: 13px;
+    }
+    .import-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .import-row button {
+      margin: 0;
+      padding: 10px 18px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    code {
+    background-color: #dedde5;
+    padding: 2px 6px;
+    font-size: 1em;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- здесь можно отредактировать задачу по ссылке которая уже существует -->
+  <div class="card">
+    <strong>У вас уже есть ссылка на задачу и вы хотите её поправить?</strong>
+    <div class="import-row">
+      <input type="text" id="import-url" placeholder="Вставьте сюда готовую ссылку с #task=...">
+      <button class="secondary" id="import-btn">Загрузить в редактор</button>
+    </div>
+  </div>
+
+  <!-- здесь основной конструктор -->
+  <div class="card">
+    <h1>Конструктор задач tryLearn</h1>
+    <p>Заполните поля ниже и нажмите «Сгенерировать ссылку».</p>
+
+    <label for="task-title">1. Заголовок задачи</label>
+    <input type="text" id="task-title" placeholder="Например: Задание по паттерну «Хранитель»: Составитель расписания">
+
+    <label for="task-desc">2. Условие задачи (можно использовать HTML-теги)</label>
+    <div class="hint">Для красивого оформления используйте <code>&lt;p&gt;абзац&lt;/p&gt;</code>, <code>&lt;code&gt;код&lt;/code&gt;</code>, <code>&lt;strong&gt;жирный&lt;/strong&gt;</code>, <code>&lt;ul&gt;&lt;li&gt;пункт&lt;/li&gt;&lt;/ul&gt;</code>.</div>
+    <textarea id="task-desc" rows="7" placeholder="<p>Напишите класс <code>Schedule</code>...</p>"></textarea>
+
+    <label>3. Стартовый код (то, что ученик сразу увидит в редакторе)</label>
+    <div id="starter-editor" class="code-editor"></div>
+
+    <label>4. Скрытые автотесты (проверки через assert)</label>
+    <div class="hint">Обратите внимание, что сайт поддерживает только базовые встроенные библиотеки python. Если ваше задание подразумевает использование библиотек - проверьте, корректно ли импортируется желаемый модуль.</div>
+    <div id="tests-editor" class="code-editor"></div>
+
+    <div class="btn-row">
+      <button id="generate-btn">Сгенерировать ссылку</button>
+      <button id="copy-btn" class="secondary" style="display:none;">Скопировать ссылку</button>
+      <button id="preview-btn" class="secondary" style="display:none;">Открыть предпросмотр ↗</button>
+    </div>
+
+    <div class="result-box" id="result-box">
+      <strong>Готовая ссылка для студентов:</strong>
+      <input type="text" id="generated-url" readonly>
+    </div>
+  </div>
+
+  <script>
+    // эта функция создает блок с редактором Ace, чтобы не нужно было писать один и тот же код дважды
+    function createPythonEditor(elementId) {
+      const ed = ace.edit(elementId);
+      ed.setTheme("ace/theme/dracula");
+      ed.session.setMode("ace/mode/python");
+      ed.setOptions({
+        fontSize: "14px",
+        enableBasicAutocompletion: true,
+        enableLiveAutocompletion: true,
+        showPrintMargin: false,
+        useWorker: false
+      });
+      ed.renderer.setPadding(10);
+      ed.renderer.setScrollMargin(10, 10);
+      return ed;
+    }
+
+
+    // создаём два блока для кода
+    const starterEditor = createPythonEditor("starter-editor");
+    const testsEditor = createPythonEditor("tests-editor");
+
+    const generateBtn = document.getElementById("generate-btn");
+    const copyBtn = document.getElementById("copy-btn");
+    const previewBtn = document.getElementById("preview-btn");
+    const resultBox = document.getElementById("result-box");
+    const generatedUrlInput = document.getElementById("generated-url");
+
+
+    // генерируем ссылку
+    generateBtn.addEventListener("click", () => {
+      // собираем код из двух блоков
+      const title = document.getElementById("task-title").value.trim() || "Лабораторная работа";
+      const descriptionHtml = document.getElementById("task-desc").value.trim() || "<p>Условие задачи.</p>";
+      const starterCode = starterEditor.getValue();
+      const tests = testsEditor.getValue().trim();
+
+      // склеиваем код и превращаем его в JSON строку
+      const payload = JSON.stringify({
+        title,
+        descriptionHtml,
+        starterCode,
+        tests
+      });
+
+      // сжимаем JSON строку чтобы адекватно использовать её в URL
+      const compressed = LZString.compressToEncodedURIComponent(payload);
+
+
+      // формируем наш итоговый URL
+      const baseUrl = window.location.href.split("#")[0].replace(/builder\.html$/, "index.html");
+      const fullUrl = `${baseUrl}#task=${compressed}`;
+
+      // выводим результат :)
+      generatedUrlInput.value = fullUrl;
+      resultBox.style.display = "block";
+      copyBtn.style.display = "inline-block";
+      previewBtn.style.display = "inline-block";
+    });
+
+    // кнопка "скопировать"
+    copyBtn.addEventListener("click", () => {
+      generatedUrlInput.select();
+      navigator.clipboard.writeText(generatedUrlInput.value);
+      copyBtn.textContent = "Скопировано!!";
+      setTimeout(() => { copyBtn.textContent = "Скопировать ссылку"; }, 2000);
+    });
+
+    // открытие предпросмотра
+    previewBtn.addEventListener("click", () => {
+      window.open(generatedUrlInput.value, "_blank");
+    });
+
+    // распаковка ссылки для редактирования
+    document.getElementById("import-btn").addEventListener("click", () => {
+      const rawUrl = document.getElementById("import-url").value.trim();
+      const hashIndex = rawUrl.indexOf("#task=");
+      if (hashIndex === -1) {
+        alert("В вашей ссылке не найдена часть #task=...");
+        return;
+      }
+      try {
+        const compressed = rawUrl.slice(hashIndex + 6);
+        const jsonString = LZString.decompressFromEncodedURIComponent(compressed);
+        const parsed = JSON.parse(jsonString);
+
+        document.getElementById("task-title").value = parsed.title || "";
+        document.getElementById("task-desc").value = parsed.descriptionHtml || "";
+        starterEditor.setValue(parsed.starterCode || "", -1);
+        testsEditor.setValue(parsed.tests || "", -1);
+        alert("Задача загружена! Можно редактировать.");
+      } catch (e) {
+        alert("Не удалось расшифровать ссылку. Проверьте, что скопировали её целиком.");
+      }
+    });
+  </script>
+</body>
+</html>
