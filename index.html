@@ -22,6 +22,9 @@
   <!-- подсказки и автодополнение кода -->
   <script src="ext-language_tools.js"></script>
 
+  <!-- библиотека для компактного формирования ссылки и распаковки условия задачи из неё -->
+  <script src="lz-string.min.js"></script>
+
 
   <style>
     body {
@@ -83,22 +86,14 @@
 </head>
 <body>
 
-  <!-- ниже располагается условие задачи, которое на странице отображается в белом блоке -->
-  <div class="task-box">
-    <h2>Задание по паттерну "Хранитель"</h2>
-    <p>Напишите <code>здесь будет то что надо написать</code> чтобы всё получилось.</p>
-    <p><strong>Пример:</strong> <code>то что вы написали</code> должно сделать <code>вот это</code>.</p>
-    <p>Чтобы попробовать функционал, попробуйте изменить функцию ниже. При выводе i+1 будет засчитано верное решение.</p>
-  </div>
+  
+  <!-- сюда JS подставит условие задачи из сыылки -->
+  <div class="task-box" id="task-container"></div>
 
+  
+  <!-- а сюда JS подставит стартовый код -->
+  <div id="editor"></div>
 
-  <!-- здесь окошко редактора. Ниже написано что отображается "по умолчанию" -->
-  <div id="editor">def try_me(i):
-    # Напишите ваш код здесь
-    return i
-
-print(try_me(1))
-</div>
 
 
   <!-- кнопочка запуска -->
@@ -111,11 +106,53 @@ print(try_me(1))
 
 
   <script>
+    // здесь стандартная задача. Она подставляется по умолчанию, если в конце адреса нет #task=
+    const DEFAULT_TASK = {
+      title: 'Задание по паттерну "Хранитель"',
+      descriptionHtml: `
+        <p>Напишите <code>здесь будет то что надо написать</code> чтобы всё получилось.</p>
+        <p><strong>Пример:</strong> <code>то что вы написали</code> должно сделать <code>вот это</code>.</p>
+        <p>Чтобы попробовать функционал, попробуйте изменить функцию ниже. При выводе i+1 будет засчитано верное решение.</p>
+      `,
+      starterCode: `def try_me(i):
+    # Напишите ваш код здесь
+    return i
+
+print(try_me(1))
+`,
+      tests: `assert try_me(1) == 2, "Ответ должен быть i + 1"
+assert try_me(5) == 6, "Ответ должен быть i + 1"`
+    };
+
+    // проверяем есть ли task или нужно подставить стандартную
+    let currentTask = DEFAULT_TASK;
+    const hash = window.location.hash;
+
+    if (hash && hash.startsWith("#task=") && typeof LZString !== "undefined") {
+      try {
+        const compressed = hash.slice(6); // отрезаем "#task="
+        const jsonString = LZString.decompressFromEncodedURIComponent(compressed);
+        if (jsonString) {
+          currentTask = JSON.parse(jsonString);
+        }
+      } catch (e) {
+        console.error("Не удалось прочитать задачу из ссылки:", e);
+      }
+    }
+
+    // отрисовываем условие задачи взятое из адресной строки
+    document.getElementById("task-container").innerHTML = 
+      `<h2>${currentTask.title}</h2>${currentTask.descriptionHtml}`;
+
+
+
+    
     // настройка редактора ace под python, чтобы всё симпатично подсвечивалось
     ace.require("ace/ext/language_tools");
     const editor = ace.edit("editor");
     editor.setTheme("ace/theme/dracula");        // добавляем тёмную тему
     editor.session.setMode("ace/mode/python");   // указываем что работаем на python
+    editor.setValue(currentTask.starterCode || "", -1);  // подгружаем стартовый код
     
     editor.setOptions({
       fontSize: "15px",
@@ -158,12 +195,8 @@ print(try_me(1))
       });
 
       // здесь автотесты! именно при помощи них проверяется правильность решения пользователя. см README в репозитории странички
-      const fullCode = `
-${userCode}
+      const fullCode = `${userCode}\n\n${currentTask.tests}`;
 
-assert try_me(1) == 2, "Ответ должен быть i + 1"
-assert try_me(5) == 6, "Ответ должен быть i + 1"
-`;
       // тут итоговый запуск python в фоновом режиме + реакция на решение пользователя
       Sk.misceval.asyncToPromise(() => {
         return Sk.importMainWithBody("<stdin>", false, fullCode, true);
