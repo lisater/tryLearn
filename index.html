@@ -213,7 +213,7 @@
 
 
       // формируем наш итоговый URL
-      const baseUrl = window.location.href.split("#")[0].replace(/builder\.html$/, "index.html");
+      const baseUrl = window.location.href.split("#")[0].replace(/index\.html$/, "") + "task.html";
       const fullUrl = `${baseUrl}#task=${compressed}`;
 
       // выводим результат :)
